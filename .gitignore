@@ -1,0 +1,26 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-ssr/
+.output/
+.nitro/
+.tanstack/
+.vinxi/
+*.log
+
+# Environment secrets (keep .env.example)
+.env
+.env.local
+.env.*.local
+*.local
+
+# Wrangler / Cloudflare
+.wrangler/
+.dev.vars
+
+# OS & Editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.sw?
