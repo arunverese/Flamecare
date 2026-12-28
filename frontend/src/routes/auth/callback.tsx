@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { supabase } from "@/lib/supabase";
-import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/auth/callback")({
@@ -34,10 +33,7 @@ function exchangeCodeOnce(code: string): Promise<string | null> {
 }
 
 function AuthCallbackPage() {
-  const navigate = useNavigate();
-  const { user, profile, isLoading, refreshProfile } = useAuth();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [exchanging, setExchanging] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -48,35 +44,57 @@ function AuthCallbackPage() {
       const params = new URLSearchParams(window.location.search);
       const oauthError = params.get("error_description") ?? params.get("error");
       if (oauthError) {
-        if (active) {
-          setErrorMessage(oauthError);
-          setExchanging(false);
-        }
+        if (active) setErrorMessage(oauthError);
         return;
       }
 
       if (!supabase) {
-        if (active) {
-          setErrorMessage("Supabase is not configured.");
-          setExchanging(false);
-        }
+        if (active) setErrorMessage("Supabase is not configured.");
         return;
       }
 
       const code = params.get("code");
       if (code) {
         const exchangeError = await exchangeCodeOnce(code);
-        if (exchangeError && active) {
-          setErrorMessage(exchangeError);
-          setExchanging(false);
+        if (exchangeError) {
+          if (active) setErrorMessage(exchangeError);
           return;
         }
       }
 
-      await refreshProfile();
-      if (active) {
-        setExchanging(false);
+      // Check the persisted session directly so we never race against React context state.
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session) {
+        window.location.replace("/login");
+        return;
       }
+
+      const isAdminEmail =
+        session.user.email?.toLowerCase() === "flamecaresupport@gmail.com";
+
+      if (isAdminEmail) {
+        window.location.replace("/admin");
+        return;
+      }
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", session.user.id)
+        .maybeSingle();
+
+      if (profile?.role === "admin") {
+        window.location.replace("/admin");
+        return;
+      }
+
+      const hasDraft = Boolean(
+        window.sessionStorage.getItem("flamecare_pending_request")
+      );
+      window.location.replace(hasDraft ? "/#request-pipeline" : "/");
     };
 
     void handleCallback();
@@ -84,42 +102,21 @@ function AuthCallbackPage() {
     return () => {
       active = false;
     };
-  }, [refreshProfile]);
-
-  useEffect(() => {
-    if (exchanging || isLoading || errorMessage) return;
-
-    if (user) {
-      const isAdminEmail =
-        user.email?.toLowerCase() === "flamecaresupport@gmail.com";
-      if (profile?.role === "admin" || isAdminEmail) {
-        void navigate({ to: "/admin", replace: true });
-      } else {
-        const hasDraft =
-          typeof window !== "undefined" &&
-          Boolean(window.sessionStorage.getItem("flamecare_pending_request"));
-        if (hasDraft) {
-          window.location.replace("/#request-pipeline");
-        } else {
-          void navigate({ to: "/", replace: true });
-        }
-      }
-    } else {
-      void navigate({ to: "/login", replace: true });
-    }
-  }, [exchanging, isLoading, errorMessage, user, profile, navigate]);
+  }, []);
 
   if (errorMessage) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4">
-        <div className="max-w-md w-full rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
-          <h1 className="text-xl font-semibold text-foreground">Sign-in could not be completed</h1>
-          <p className="mt-2 text-sm text-destructive">{errorMessage}</p>
+      <div className="min-h-screen bg-[#f5f5f7] flex items-center justify-center px-4">
+        <div className="max-w-md w-full rounded-3xl border border-zinc-200 bg-white/80 p-8 text-center shadow-lg backdrop-blur-xl">
+          <h1 className="text-xl font-semibold text-[#1d1d1f]">
+            Sign-in could not be completed
+          </h1>
+          <p className="mt-2 text-sm text-red-600">{errorMessage}</p>
           <div className="mt-6 flex justify-center gap-3">
-            <Button asChild>
+            <Button asChild className="rounded-full bg-[#1d1d1f] text-white hover:bg-[#333336]">
               <Link to="/login">Try again</Link>
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="rounded-full">
               <Link to="/">Go home</Link>
             </Button>
           </div>
@@ -129,11 +126,13 @@ function AuthCallbackPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <div className="max-w-sm w-full rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
-        <p className="text-sm font-medium text-foreground">Signing you in with Google...</p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Setting up your Nira profile and redirecting.
+    <div className="min-h-screen bg-[#f5f5f7] flex items-center justify-center px-4">
+      <div className="max-w-sm w-full rounded-3xl border border-zinc-200 bg-white/80 p-8 text-center shadow-lg backdrop-blur-xl">
+        <p className="text-sm font-semibold text-[#1d1d1f]">
+          Signing you in with Google...
+        </p>
+        <p className="mt-2 text-xs text-[#6e6e73]">
+          Setting up your FlameCare profile and redirecting.
         </p>
       </div>
     </div>

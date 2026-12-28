@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -86,7 +86,7 @@ function formatDate(iso: string) {
 }
 
 function AdminDashboardPage() {
-  const { isConfigured, isLoading, user, profile, isAdmin, signOut, refreshProfile } =
+  const { isConfigured, isLoading, session, user, profile, isAdmin, signOut, refreshProfile } =
     useAuth();
   const queryClient = useQueryClient();
 
@@ -344,43 +344,10 @@ function AdminDashboardPage() {
     );
   }
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4">
-        <p className="text-sm text-muted-foreground">Loading FlameCare admin session...</p>
-      </div>
-    );
-  }
+  if (isLoading) return null;
 
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center px-4">
-        <Card className="max-w-md w-full border-zinc-800 bg-zinc-900 text-zinc-100">
-          <CardHeader>
-            <CardTitle>Admin Sign-In Required</CardTitle>
-            <CardDescription className="text-zinc-400">
-              Sign in through the FlameCare Admin Portal to review and approve pipeline
-              requests.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <Button
-              asChild
-              className="bg-amber-500 text-zinc-950 font-semibold hover:bg-amber-400"
-            >
-              <Link to="/admin/login">Go to Admin Login</Link>
-            </Button>
-            <Button
-              asChild
-              variant="outline"
-              className="border-zinc-700 bg-transparent text-zinc-200 hover:bg-zinc-800"
-            >
-              <Link to="/">Back to FlameCare</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
+  if (!session || !user) {
+    return <Navigate to="/login" replace />;
   }
 
   if (!isAdmin) {
